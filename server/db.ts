@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { DiaryEntry, InsertDiaryEntry, InsertUser, diaryEntries, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,52 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// Diary entry queries
+
+export async function getDiaryEntriesByUserId(userId: number): Promise<DiaryEntry[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(diaryEntries)
+    .where(eq(diaryEntries.userId, userId))
+    .orderBy(desc(diaryEntries.createdAt));
+}
+
+export async function getDiaryEntryById(id: number, userId: number): Promise<DiaryEntry | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db
+    .select()
+    .from(diaryEntries)
+    .where(and(eq(diaryEntries.id, id), eq(diaryEntries.userId, userId)))
+    .limit(1);
+  return result[0];
+}
+
+export async function createDiaryEntry(data: InsertDiaryEntry): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(diaryEntries).values(data);
+}
+
+export async function updateDiaryEntry(
+  id: number,
+  userId: number,
+  data: { title: string; content: string }
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db
+    .update(diaryEntries)
+    .set({ title: data.title, content: data.content })
+    .where(and(eq(diaryEntries.id, id), eq(diaryEntries.userId, userId)));
+}
+
+export async function deleteDiaryEntry(id: number, userId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db
+    .delete(diaryEntries)
+    .where(and(eq(diaryEntries.id, id), eq(diaryEntries.userId, userId)));
+}
